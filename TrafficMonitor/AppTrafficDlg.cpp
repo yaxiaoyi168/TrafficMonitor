@@ -1,4 +1,4 @@
-// AppTrafficDlg.cpp : per-application traffic viewer
+﻿// AppTrafficDlg.cpp : per-application traffic viewer
 //
 
 #include "stdafx.h"
@@ -57,10 +57,16 @@ BOOL CAppTrafficDlg::OnInitDialog()
 void CAppTrafficDlg::InitListCtrl()
 {
     m_list.SetExtendedStyle(m_list.GetExtendedStyle() | LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES | LVS_EX_DOUBLEBUFFER);
-    m_list.InsertColumn(0, CCommon::LoadText(IDS_APP_TRAFFIC_PROCESS).c_str(), LVCFMT_LEFT, 200);
-    m_list.InsertColumn(1, CCommon::LoadText(IDS_UPLOAD).c_str(), LVCFMT_RIGHT, 90);
-    m_list.InsertColumn(2, CCommon::LoadText(IDS_DOWNLOAD).c_str(), LVCFMT_RIGHT, 90);
-    m_list.InsertColumn(3, CCommon::LoadText(IDS_APP_TRAFFIC_TOTAL).c_str(), LVCFMT_RIGHT, 90);
+    // CCommon::LoadText returns CString, so keep it in a variable instead of calling c_str().
+    CString col;
+    col = CCommon::LoadText(IDS_APP_TRAFFIC_PROCESS);
+    m_list.InsertColumn(0, col, LVCFMT_LEFT, 200);
+    col = CCommon::LoadText(IDS_UPLOAD);
+    m_list.InsertColumn(1, col, LVCFMT_RIGHT, 90);
+    col = CCommon::LoadText(IDS_DOWNLOAD);
+    m_list.InsertColumn(2, col, LVCFMT_RIGHT, 90);
+    col = CCommon::LoadText(IDS_APP_TRAFFIC_TOTAL);
+    m_list.InsertColumn(3, col, LVCFMT_RIGHT, 90);
 }
 
 void CAppTrafficDlg::SetRange(int days)
@@ -128,14 +134,20 @@ void CAppTrafficDlg::UpdateSummary(const std::vector<AppTrafficItem>& items)
     CString text;
     if (items.empty())
     {
-        text = CCommon::LoadText(IDS_APP_TRAFFIC_EMPTY).c_str();
+        text = CCommon::LoadText(IDS_APP_TRAFFIC_EMPTY);
     }
     else
     {
+        CString up_label = CCommon::LoadText(IDS_APP_TRAFFIC_UPLOAD_TOTAL);
+        CString down_label = CCommon::LoadText(IDS_APP_TRAFFIC_DOWNLOAD_TOTAL);
+        CString total_label = CCommon::LoadText(IDS_APP_TRAFFIC_TOTAL);
+        CString up_text = FormatBytes(up);
+        CString down_text = FormatBytes(down);
+        CString total_text = FormatBytes(up + down);
         text.Format(_T("%s %s  |  %s %s  |  %s %s"),
-            CCommon::LoadText(IDS_APP_TRAFFIC_UPLOAD_TOTAL).c_str(), FormatBytes(up).GetString(),
-            CCommon::LoadText(IDS_APP_TRAFFIC_DOWNLOAD_TOTAL).c_str(), FormatBytes(down).GetString(),
-            CCommon::LoadText(IDS_APP_TRAFFIC_TOTAL).c_str(), FormatBytes(up + down).GetString());
+            (LPCTSTR)up_label, (LPCTSTR)up_text,
+            (LPCTSTR)down_label, (LPCTSTR)down_text,
+            (LPCTSTR)total_label, (LPCTSTR)total_text);
     }
     SetDlgItemText(IDC_APP_TRAFFIC_TOTAL, text);
 }
