@@ -25,6 +25,9 @@
 #include "PdhHardwareQuery/GpuUsage.h"
 #include "PdhHardwareQuery/DiskUsage.h"
 #include "HistoryTrafficFile.h"
+#include "AppTrafficStore.h"
+#include "EtwAppTraffic.h"
+#include "AppTrafficDlg.h"
 
 // CTrafficMonitorDlg 对话框
 class CTrafficMonitorDlg : public CDialog
@@ -118,6 +121,8 @@ protected:
 
     SYSTEMTIME m_start_time;    //程序启动时的时间
     CHistoryTrafficFile m_history_traffic{ theApp.m_history_traffic_path }; //储存历史流量
+    CAppTrafficStore m_app_traffic{ theApp.m_app_traffic_path };    //按程序统计的流量
+    CEtwAppTraffic m_etw_app_traffic{ &m_app_traffic };             //按程序流量的ETW采集器
 
     CToolTipCtrl m_tool_tips;
 
@@ -242,6 +247,10 @@ public:
     afx_msg LRESULT OnTaskBarCreated(WPARAM wParam, LPARAM lParam);
     //afx_msg void OnSetFont();
     afx_msg void OnTrafficHistory();
+    afx_msg void OnAppTraffic();
+
+    //初始化按程序流量统计（加载数据并启动ETW采集）
+    void InitAppTraffic();
     afx_msg void OnMouseMove(UINT nFlags, CPoint point);
     afx_msg void OnLButtonDblClk(UINT nFlags, CPoint point);
     afx_msg void OnOptions();

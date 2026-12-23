@@ -115,6 +115,7 @@ BEGIN_MESSAGE_MAP(CTrafficMonitorDlg, CDialog)
     ON_COMMAND(ID_CHANGE_NOTIFY_ICON, &CTrafficMonitorDlg::OnChangeNotifyIcon)
     ON_COMMAND(ID_ALOW_OUT_OF_BORDER, &CTrafficMonitorDlg::OnAlowOutOfBorder)
     ON_COMMAND(ID_CHECK_UPDATE, &CTrafficMonitorDlg::OnCheckUpdate)
+    ON_COMMAND(ID_APP_TRAFFIC, &CTrafficMonitorDlg::OnAppTraffic)
     ON_MESSAGE(WM_TASKBAR_MENU_POPED_UP, &CTrafficMonitorDlg::OnTaskbarMenuPopedUp)
     ON_COMMAND(ID_SHOW_NET_SPEED, &CTrafficMonitorDlg::OnShowNetSpeed)
     ON_WM_QUERYENDSESSION()
@@ -694,6 +695,8 @@ void CTrafficMonitorDlg::SaveHistoryTraffic()
 {
     // 使用增量保存，只更新第一行和今天的记录，减少I/O操作
     m_history_traffic.SaveTodayOnly();
+    // 按程序统计的数据在内部做了60秒节流
+    m_app_traffic.FlushIfDirty();
 }
 
 void CTrafficMonitorDlg::SaveHistoryTrafficFull()
@@ -1146,6 +1149,7 @@ BOOL CTrafficMonitorDlg::OnInitDialog()
 
     //载入流量历史记录
     LoadHistoryTraffic();
+    InitAppTraffic();
 
     //设置1000毫秒触发的定时器
     SetTimer(MAIN_TIMER, 1000, NULL);
@@ -2473,6 +2477,10 @@ void CTrafficMonitorDlg::OnDestroy()
 
     // 停止监控线程
     ExitMonitorThread();
+
+    // 停止按程序流量的ETW采集并保存数据
+    m_etw_app_traffic.Stop();
+    m_app_traffic.Save();
 }
 
 
@@ -2653,6 +2661,31 @@ void CTrafficMonitorDlg::OnTrafficHistory()
     // TODO: 在此添加命令处理程序代码
     CHistoryTrafficDlg historyDlg(m_history_traffic.GetTraffics());
     historyDlg.DoModal();
+}
+
+void CTrafficMonitorDlg::OnAppTraffic()
+{
+    CAppTrafficDlg appTrafficDlg(m_app_traffic);
+    appTrafficDlg.DoModal();
+}
+
+void CTrafficMonitorDlg::InitAppTraffic()
+{
+    m_app_traffic.Load();
+
+    if (m_etw_app_traffic.Start())
+    {
+        CString log_info;
+        log_info.Format(_T("App traffic: ETW session started, data file: %s"), m_app_traffic.GetFilePath().c_str());
+        CCommon::WriteLog(log_info, theApp.m_log_path.c_str());
+    }
+    else
+    {
+        // Running without administrator rights: the view still works but stays empty
+        CString log_info;
+        log_info.Format(_T("App traffic: failed to start ETW session: %s"), m_etw_app_traffic.GetLastError().c_str());
+        CCommon::WriteLog(log_info, theApp.m_log_path.c_str());
+    }
 }
 
 

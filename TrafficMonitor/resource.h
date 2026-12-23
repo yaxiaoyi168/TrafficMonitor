@@ -464,13 +464,22 @@
 #define ID_PLUGIN_COMMAND_MAX           33664
 #define ID_RESTORE_DEFAULT              33665
 
+// 按程序统计的网络流量（ETW）
+#define ID_APP_TRAFFIC                  33666
+#define IDD_APP_TRAFFIC_DIALOG          349
+#define IDC_APP_TRAFFIC_LIST            1221
+#define IDC_APP_TRAFFIC_24H             1222
+#define IDC_APP_TRAFFIC_7D              1223
+#define IDC_APP_TRAFFIC_30D             1224
+#define IDC_APP_TRAFFIC_TOTAL           1225
+
 // Next default values for new objects
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        349
-#define _APS_NEXT_COMMAND_VALUE         33666
-#define _APS_NEXT_CONTROL_VALUE         1221
+#define _APS_NEXT_RESOURCE_VALUE        350
+#define _APS_NEXT_COMMAND_VALUE         33667
+#define _APS_NEXT_CONTROL_VALUE         1226
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif
