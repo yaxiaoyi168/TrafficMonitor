@@ -83,9 +83,8 @@ void CAppTrafficListCtrl::UpdateColumnWidth()
 
 int CAppTrafficListCtrl::RowHeight()
 {
-    if (m_row_height == 0)
-        m_row_height = theApp.DPI(58);
-    return m_row_height;
+    // 46 logical px = top padding 6 + name 18 + gap 4 + bar 7 + bottom slack.
+    return theApp.DPI(46);
 }
 
 unsigned __int64 CAppTrafficListCtrl::MaxTotal() const
@@ -176,10 +175,10 @@ void CAppTrafficListCtrl::DrawItem(LPDRAWITEMSTRUCT lpDrawItemStruct)
 
     EnsureFonts();
 
-    const int pad = theApp.DPI(14);
-    const int bar_height = theApp.DPI(8);
-    const int name_top = rc.top + theApp.DPI(9);
-    const int name_height = theApp.DPI(20);
+    const int pad = theApp.DPI(12);
+    const int bar_height = theApp.DPI(7);
+    const int name_top = rc.top + theApp.DPI(6);
+    const int name_height = theApp.DPI(18);
 
     dc.SetBkMode(TRANSPARENT);
 
@@ -197,15 +196,17 @@ void CAppTrafficListCtrl::DrawItem(LPDRAWITEMSTRUCT lpDrawItemStruct)
     dc.DrawText(value, rc_text, DT_RIGHT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
 
     // ---- proportional bar ----
-    const int bar_top = rc_text.bottom + theApp.DPI(6);
+    const int bar_top = rc_text.bottom + theApp.DPI(4);
     CRect rc_bar(rc.left + pad, bar_top, rc.right - pad, bar_top + bar_height);
 
-    // Keep everything inside the row rectangle even at large DPI values.
-    if (rc_bar.bottom > rc.bottom - theApp.DPI(4))
+    // Clamp inside the row so a short row can never paint over the next one.
+    if (rc_bar.bottom > rc.bottom - theApp.DPI(2))
     {
-        rc_bar.bottom = rc.bottom - theApp.DPI(4);
+        rc_bar.bottom = rc.bottom - theApp.DPI(2);
         rc_bar.top = rc_bar.bottom - bar_height;
     }
+    if (rc_bar.top < rc_text.bottom)
+        rc_bar.top = rc_text.bottom;
 
     if (rc_bar.Width() > 0 && rc_bar.Height() > 0)
     {
