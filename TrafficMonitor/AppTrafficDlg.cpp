@@ -6,6 +6,7 @@
 #include "AppTrafficDlg.h"
 #include "afxdialogex.h"
 #include "Common.h"
+#include <algorithm>
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -56,17 +57,9 @@ BOOL CAppTrafficDlg::OnInitDialog()
 
 void CAppTrafficDlg::InitListCtrl()
 {
-    m_list.SetExtendedStyle(m_list.GetExtendedStyle() | LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES | LVS_EX_DOUBLEBUFFER);
-    // CCommon::LoadText returns CString, so keep it in a variable instead of calling c_str().
-    CString col;
-    col = CCommon::LoadText(IDS_APP_TRAFFIC_PROCESS);
-    m_list.InsertColumn(0, col, LVCFMT_LEFT, 200);
-    col = CCommon::LoadText(IDS_UPLOAD);
-    m_list.InsertColumn(1, col, LVCFMT_RIGHT, 90);
-    col = CCommon::LoadText(IDS_DOWNLOAD);
-    m_list.InsertColumn(2, col, LVCFMT_RIGHT, 90);
-    col = CCommon::LoadText(IDS_APP_TRAFFIC_TOTAL);
-    m_list.InsertColumn(3, col, LVCFMT_RIGHT, 90);
+    // The control is owner-drawn (LVS_OWNERDRAWFIXED set in the dialog resource),
+    // so it needs exactly one full-width column and no grid lines.
+    m_list.SetExtendedStyle(m_list.GetExtendedStyle() | LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
 }
 
 void CAppTrafficDlg::SetRange(int days)
@@ -102,23 +95,17 @@ CString CAppTrafficDlg::FormatBytes(unsigned __int64 bytes)
 
 void CAppTrafficDlg::RefreshList()
 {
-    m_list.SetRedraw(FALSE);
-    m_list.DeleteAllItems();
-
-    const std::vector<AppTrafficItem> items = m_store.Query(m_range_days);
-
-    int row = 0;
-    for (const auto& item : items)
+    // Largest first, matching the ordering CAppTrafficStore::Query already applies.
+    m_items = m_store.Query(m_range_days);
+    std::sort(m_items.begin(), m_items.end(), [](const AppTrafficItem& a, const AppTrafficItem& b)
     {
-        m_list.InsertItem(row, item.DisplayName().c_str());
-        m_list.SetItemText(row, 1, FormatBytes(item.up_bytes));
-        m_list.SetItemText(row, 2, FormatBytes(item.down_bytes));
-        m_list.SetItemText(row, 3, FormatBytes(item.Total()));
-        ++row;
-    }
+        return a.Total() > b.Total();
+    });
 
-    m_list.SetRedraw(TRUE);
-    UpdateSummary(items);
+    m_list.SetItems(&m_items);
+    m_list.RefreshRows();
+
+    UpdateSummary(m_items);
 }
 
 void CAppTrafficDlg::UpdateSummary(const std::vector<AppTrafficItem>& items)

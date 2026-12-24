@@ -777,6 +777,7 @@
     <ClInclude Include="auto_start_helper.h" />
     <ClInclude Include="BaseDialog.h" />
     <ClInclude Include="AppTrafficDlg.h" />
+    <ClInclude Include="AppTrafficListCtrl.h" />
     <ClInclude Include="AppTrafficStore.h" />
     <ClInclude Include="EtwAppTraffic.h" />
     <ClInclude Include="CalendarHelper.h" />
@@ -882,6 +883,7 @@
     <ClCompile Include="auto_start_helper.cpp" />
     <ClCompile Include="BaseDialog.cpp" />
     <ClCompile Include="AppTrafficDlg.cpp" />
+    <ClCompile Include="AppTrafficListCtrl.cpp" />
     <ClCompile Include="AppTrafficStore.cpp" />
     <ClCompile Include="EtwAppTraffic.cpp" />
     <ClCompile Include="CalendarHelper.cpp" />

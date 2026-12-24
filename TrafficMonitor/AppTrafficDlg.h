@@ -1,7 +1,9 @@
-#pragma once
+﻿#pragma once
 #include "afxcmn.h"
+#include <vector>
 #include "BaseDialog.h"
 #include "AppTrafficStore.h"
+#include "AppTrafficListCtrl.h"
 
 // Dialog listing per-application network traffic with a 24h / 7d / 30d filter.
 class CAppTrafficDlg : public CBaseDialog
@@ -19,7 +21,10 @@ public:
 protected:
     CAppTrafficStore& m_store;
 
-    CListCtrl m_list;
+    CAppTrafficListCtrl m_list;
+    // Items currently displayed; the owner-drawn list keeps a pointer to this vector,
+    // so it must stay alive (and keep its address) while the dialog is open.
+    std::vector<AppTrafficItem> m_items;
     int m_range_days{ 1 };
 
     void InitListCtrl();
