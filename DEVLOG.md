@@ -5,8 +5,8 @@
 > 开发目录（运行用）：`D:\Program\TrafficMonitor-dev`
 > 最后更新：2026-12-24
 
-> 本轮修复状态：已修正源码中的列表样式与行高，Windows 原生控件回归检查通过；
-> **尚未编译、部署新版 EXE，也未完成新版真机视觉验收**。细节见第 12 节。
+> 本轮修复状态：源码修复、CI 编译、原生控件回归检查通过；新版 EXE 已部署到开发目录
+> 并完成真机视觉验收（2026-12-24 14:40，commit `1c74d49`）。细节见第 12、13 节。
 
 ---
 
@@ -195,10 +195,10 @@ dev exe 的注册表 `AppCompatFlags\Layers` 已设 `~ RUNASADMIN`。
 
 ---
 
-## 9. 当前状态（2026-12-24 13:17）
+## 9. 历史状态（2026-12-24 13:17，已被第 13 节取代）
 
 - ✅ ETW → 存储 → 查询 → 汇总 链路正常：`app_traffic.dat` 有数据，底部「上传合计 / 下载合计 / 合计」数值正确
-- ❌ **v2 自绘列表界面仍未修好**。最新现象（`a421ad5`）：
+- ❌ **v2 自绘列表界面仍未修好**。当时现象（`a421ad5`）：
   列表区顶部只有**一条满宽的蓝色横条**，往下全是空白，右侧滚动条存在（说明 item 数量/高度都在），
   文字和其余行没显示出来。需要继续查 `CAppTrafficListCtrl::DrawItem()` 的坐标/裁剪或消息处理。
 - v1 的四列表格版本是好的，可作为兜底回退（改动集中在 `AppTrafficDlg` + 去掉自绘样式）。
@@ -299,3 +299,25 @@ PASS: native ListView sends WM_DRAWITEM (2), row height=193, insertion order pre
 
 原有时间口径限制仍存在：`Query(1)` 查询“今天”，不是严格滚动 24 小时；
 本轮没有用按天存储的数据伪造精确 24 小时窗口，也没有改动该存储语义。
+
+---
+
+## 13. 2026-12-24 14:40：CI 编译、部署与真机验收
+
+- 推送：commit `1c74d49` 到 `master`；CI Run 51526654113（Dev Build x64）**success**
+  - 步骤 `Check native application traffic list` 输出 6 行 PASS（2 个负例 + 4 个行高 65/97/129/193）
+  - `Build Release x64`：`Build succeeded. 0 Error(s)`（121 个既有 warning）
+  - 产物：`TrafficMonitor-x64-1c74d49…`，`TrafficMonitor.exe` 1,992,192 字节
+- 部署：`gh run download` → 提权脚本停止旧进程并覆盖 `D:\Program\TrafficMonitor-dev\TrafficMonitor.exe`，
+  启动 PID 3764；`error.log` 记录
+  `App traffic: ETW session started, data file: D:\Program\TrafficMonitor-dev\app_traffic.dat`
+- 验收（提权脚本通过 `PostMessage(WM_COMMAND, ID_APP_TRAFFIC)` 打开对话框，`PrintWindow` 截图）：
+  - 对话框标题「程序流量统计」，三档单选（24 小时 / 7 天 / 30 天）
+  - `SysListView32` 条目数 **32**
+  - 可见行（降序）：DeepSeek Harness.exe 1.2 GB（条形满宽）、svchost.exe 790.8 MB、ChatGPT.exe 513.2 MB、
+    codex.exe 101.3 MB、powershell.exe 23.9 MB、msedge.exe 20.9 MB、Sunshine.exe 4.9 MB、
+    sunshine-gui.exe 4.7 MB、Widgets.exe 1.0 MB、GameViewerServer.exe 1.0 MB、tailscaled.exe 923.6 KB…
+  - 底部：上传合计 802.75 MB | 下载合计 1.82 GB | 合计 2.61 GB
+  - 每行：程序名（左）+ 合计（右）+ 上传/下载明细 + 蓝色比例条；行高足够、无重叠、滚动条正常
+- 结论：列表渲染问题（`a421ad5` 时只剩一条蓝条）已解决，条形、文字、数值均正常显示。
+  三档筛选、长名称、缩放、重开后的数据一致性和 30 天稳定性尚未逐项验收（见第 10 节）。
