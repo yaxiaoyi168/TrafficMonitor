@@ -5,6 +5,8 @@
 定制功能、开发记录、当前问题和验证状态见 [DEVLOG.md](./DEVLOG.md)。
 2026-12-24 已修正列表自绘样式与行高；GitHub Actions 编译与原生控件回归检查通过，新版 EXE 已部署并通过真机验收，见 DEVLOG.md 第 13 节。
 
+下载：[Releases](https://github.com/yaxiaoyi168/TrafficMonitor/releases) 里的最新 `TrafficMonitor_v*_x64.zip`（x64 完整版）。
+
 
 [![Badge](https://img.shields.io/badge/link-996.icu-%23FF4D5B.svg?style=flat-square)](https://996.icu/#/en_US)
 [![LICENSE](https://img.shields.io/badge/license-Anti%20996-blue.svg?style=flat-square)](https://github.com/996icu/996.ICU/blob/master/LICENSE)

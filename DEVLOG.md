@@ -336,3 +336,27 @@ PASS: native ListView sends WM_DRAWITEM (2), row height=193, insertion order pre
   `https://github.com/yaxiaoyi168/TrafficMonitor/releases/tag/v1.86-apptraffic.1`
 - 本地清理：旧版 `D:\Program\TrafficMonitor`（原版 V1.86，4.14 MB，含 config/skins）已整目录删除；
   新版仍在 `D:\Program\TrafficMonitor-dev` 运行。以后每打一次 tag 即出一个 Release，无需本机编译。
+
+### 发布产物校验
+
+下载 zip 核对（66 个文件，1.56 MB）：
+
+```
+ 1992192  TrafficMonitor.exe              # 与开发目录新版同一产物
+  712192  LibreHardwareMonitorLib.dll
+  429056  OpenHardwareMonitorApi.dll
+    x18   language/*.ini
+    x45   skins/**（含 0默认皮肤、皮肤01–11、xml_test、默认皮肤2）
+```
+
+asset sha256：`e8942754891f5637e4e484b9fff4821083556be64b51b0725e706dc9b2d77e52`。
+
+### 上游 Release CI（main.yml）的处置
+
+打 tag 时 `main.yml` 也跑了，三个 job 全部失败：`windows-latest` 现在解析到
+Visual Studio 18 镜像，未装 MFC，报 `error MSB8041: MFC libraries are required`。
+
+处置：
+- `runs-on: windows-latest` → `windows-2022`（该镜像含 MFC 组件，dev-build 一直用它）
+- 去掉 `on.push.tags: ['v*']`，只留 `workflow_dispatch` —— tag 的完整版发布交给 `release.yml`，
+  避免同一 tag 出现一个红叉工作流；lite（x86/x64/arm64ec）需要时手动跑。
