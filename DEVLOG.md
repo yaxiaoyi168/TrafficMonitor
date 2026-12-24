@@ -5,8 +5,8 @@
 > 开发目录（运行用）：`D:\Program\TrafficMonitor-dev`
 > 最后更新：2026-12-24
 
-> 本轮修复状态：源码修复、CI 编译、原生控件回归检查通过；新版 EXE 已部署到开发目录
-> 并完成真机视觉验收（2026-12-24 14:40，commit `1c74d49`）。细节见第 12、13 节。
+> 最近一次发布：`v1.86-apptraffic.2`（2026-12-24 23:50）。双击动作接入与采集加固已随该 tag 编译发布；
+> 本机 `D:\Program\TrafficMonitor-dev` 已换成同一份二进制。早期视觉验收细节见第 12、13 节。
 
 ---
 
@@ -397,3 +397,43 @@ Visual Studio 18 镜像，未装 MFC，报 `error MSB8041: MFC libraries are req
 - 落盘节奏：`FlushIfDirty()` 的节流 60 秒 → 20 秒，并改成主定时器每 15 秒主动调一次。
   原来只有「今日总流量变化 ≥10MB」才会触发 `SaveHistoryTraffic()`，机器闲置时按程序统计的数据
   可能很久不落盘，异常退出就丢；现在最多丢 20 秒。
+## 16. 2026-12-24 23:50：发布 `v1.86-apptraffic.2`
+
+### 本次发布包含
+
+- 双击动作新增「打开程序流量统计」（第 15 节），主窗口与任务栏窗口都可选
+- `TaskBarSettingsDlg` 的下拉改 `SetItemData` 显式绑定，修掉「选『无』却存成『更换皮肤』」的上游遗留错位
+- ETW 会话看门狗（每 30 秒 `ControlTrace(QUERY)` 查会话，失效则重建并写日志）
+- 落盘节流 60 秒 → 20 秒，主定时器每 15 秒主动 `FlushIfDirty()`
+
+### 部署方式（程序运行中替换二进制）
+
+程序以管理员权限运行，直接覆盖会被文件锁挡住（`The process cannot access the file`）；
+非提权会话又结束不掉提权进程 —— `WM_CLOSE` 被 UIPI 拒绝（`PostMessage` 返回 False），
+`Start-Process -Verb RunAs` 需要点一次 UAC，`schtasks /Create /RL HIGHEST` 报 `Access is denied`。
+可行做法是**先改名再复制**：
+
+```powershell
+Rename-Item D:\Program\TrafficMonitor-dev\TrafficMonitor.exe TrafficMonitor.exe.old
+Copy-Item <新产物>\TrafficMonitor.exe D:\Program\TrafficMonitor-dev\TrafficMonitor.exe
+```
+
+Windows 允许重命名正在运行的映像（同一卷内），旧进程继续用内存里的旧映像跑完，
+下次启动就是新版本。`D:\Program\TrafficMonitor-dev` 对 `Authenticated Users` 有 `Modify` 权限，
+所以改名和复制都不需要提权，只有「结束旧进程」才需要。
+三个二进制都是这么换的：`TrafficMonitor.exe`、`LibreHardwareMonitorLib.dll`、`OpenHardwareMonitorApi.dll`；
+`language\*.ini` 没被占用，直接复制。
+
+### 自启动
+
+没有手工加注册表项，用的是软件自带的「开机自动运行」：写
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，值名 `TrafficMonitor`；
+若同时勾了「以管理员权限运行」，则改走计划任务 `\TrafficMonitor\Autorun for <用户>`。
+exe 自身带 `RUNASADMIN` 兼容性标记（`HKCU\...\AppCompatFlags\Layers`），双击启动会走 UAC 授权。
+
+### 发布流水线
+
+`release.yml` 由 `v*` tag 触发：在 `windows-2022` 上 msbuild 编 Release x64 完整版，
+先跑 `tests/Test-AppTrafficList.ps1` 做原生控件回归检查，再打包
+`TrafficMonitor_<tag>_x64.zip`（exe + dll + `language/` + `skins/`）并创建 GitHub Release。
+`dev-build.yml` 的 `paths-ignore` 含 `**.md`，所以只改文档的提交不会触发编译。
