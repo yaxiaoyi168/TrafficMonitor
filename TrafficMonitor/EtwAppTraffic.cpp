@@ -1,4 +1,4 @@
-#include "stdafx.h"
+﻿#include "stdafx.h"
 #include "EtwAppTraffic.h"
 #include "AppTrafficStore.h"
 #include <vector>
@@ -10,8 +10,9 @@ namespace
 {
     const wchar_t* kSessionName = L"TrafficMonitorAppTraffic";
 
-    // Microsoft-Windows-Kernel-Network
-    const GUID kProviderGuid = { 0x7DD42A49, 0x5329, 0x4332, { 0x8D, 0xFD, 0x43, 0xD9, 0x79, 0x15, 0x3A, 0x88 } };
+    // Microsoft-Windows-Kernel-Network, verified against `logman query providers`:
+    // {7DD42A49-5329-4832-8DFD-43D979153A88} (note the 3rd field is 0x4832)
+    const GUID kProviderGuid = { 0x7DD42A49, 0x5329, 0x4832, { 0x8D, 0xFD, 0x43, 0xD9, 0x79, 0x15, 0x3A, 0x88 } };
 
     // Event ids of the KERNEL_NETWORK_TASK_TCPIP family.
     // User data layout (both families): ULONG PID @0, ULONG size @4.
