@@ -42,4 +42,5 @@ public:
     afx_msg void OnBnClicked24h();
     afx_msg void OnBnClicked7d();
     afx_msg void OnBnClicked30d();
+    afx_msg void OnMeasureItem(int nIDCtl, LPMEASUREITEMSTRUCT lpMeasureItemStruct);
 };

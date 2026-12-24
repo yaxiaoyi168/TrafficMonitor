@@ -38,7 +38,22 @@ BEGIN_MESSAGE_MAP(CAppTrafficDlg, CBaseDialog)
     ON_BN_CLICKED(IDC_APP_TRAFFIC_24H, &CAppTrafficDlg::OnBnClicked24h)
     ON_BN_CLICKED(IDC_APP_TRAFFIC_7D, &CAppTrafficDlg::OnBnClicked7d)
     ON_BN_CLICKED(IDC_APP_TRAFFIC_30D, &CAppTrafficDlg::OnBnClicked30d)
+    ON_WM_MEASUREITEM()
 END_MESSAGE_MAP()
+
+// The owner-drawn ListView sends WM_MEASUREITEM to its parent window, not to
+// itself, so the row height has to be answered here. Without this handler the
+// variable owner-draw list gets a zero height and renders nothing.
+void CAppTrafficDlg::OnMeasureItem(int nIDCtl, LPMEASUREITEMSTRUCT lpMeasureItemStruct)
+{
+    if (nIDCtl == IDC_APP_TRAFFIC_LIST && lpMeasureItemStruct != nullptr
+        && lpMeasureItemStruct->CtlType == ODT_LISTVIEW)
+    {
+        lpMeasureItemStruct->itemHeight = theApp.DPI(46);
+        return;
+    }
+    CBaseDialog::OnMeasureItem(nIDCtl, lpMeasureItemStruct);
+}
 
 BOOL CAppTrafficDlg::OnInitDialog()
 {
