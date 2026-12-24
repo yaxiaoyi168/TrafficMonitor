@@ -88,7 +88,8 @@ enum class DoubleClickAction
     TASK_MANAGER,       //任务管理器
     SEPCIFIC_APP,       //指定应用程序
     CHANGE_SKIN,        //更换皮肤
-    NONE                //不执行任何动作
+    NONE,               //不执行任何动作
+    APP_TRAFFIC         //程序流量统计 (appended so existing saved config values keep their meaning)
 };
 
 //颜色模式

@@ -209,9 +209,9 @@ void CAppTrafficStore::FlushIfDirty()
         return;
 
     // ETW traffic keeps the store dirty continuously, so writing on every call
-    // would hammer the disk. Persist at most once a minute.
+    // would hammer the disk. Persist at most once every 20 seconds.
     long long now = static_cast<long long>(time(nullptr));
-    if (last_save != 0 && now - last_save < 60)
+    if (last_save != 0 && now - last_save < 20)
         return;
 
     Save();

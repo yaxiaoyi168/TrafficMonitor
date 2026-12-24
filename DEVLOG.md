@@ -362,3 +362,38 @@ Visual Studio 18 镜像，未装 MFC，报 `error MSB8041: MFC libraries are req
   避免同一 tag 出现一个红叉工作流；lite（x86/x64/arm64ec）需要时手动跑。
 - 验证：改到 `windows-2022` 后手动 dispatch 一次，`x64_build`、`x86_build`、`arm64ec_build` 全部 **success**；
   同一 commit 的 `Dev Build (x64)` 也 success。
+
+## 15. 2026-12-24 22:50：双击动作接入「程序流量统计」＋采集健壮性
+
+### 双击动作新增「打开程序流量统计」
+
+原来的 `DoubleClickAction` 只有 8 个动作，程序流量统计只能从唯一入口（右键菜单「其他功能」）打开。
+现在主窗口和任务栏窗口的「双击动作」下拉都能直接选它。
+
+- `CommonData.h`：枚举末尾追加 `APP_TRAFFIC`。**追加在 `NONE` 之后而不是中间**，这样
+  `0..7` 的历史配置值（ini 里存的是整数）含义不变，不会把用户已保存的「无」读成别的动作。
+- `MainWndSettingsDlg.cpp`：下拉框末尾追加 `IDS_OPEN_APP_TRAFFIC`，行号与枚举值仍一一对应。
+- `TaskBarSettingsDlg.cpp`：任务栏窗口的下拉框本来就没有「更换皮肤」这一行，
+  行号和枚举值早就对不上（上游遗留：选「无」实际存的是 `CHANGE_SKIN`，行为恰好也是什么都不做）。
+  这次一并改成**用 `SetItemData` 把每行显式绑定到枚举值**，读取改用 `GetItemData`，顺带修掉这个隐患。
+- `TrafficMonitorDlg.cpp`：`OnLButtonDblClk` 的 switch 增加 `APP_TRAFFIC → OnAppTraffic()`。
+- `TaskBarDlg.cpp`：任务栏窗口双击同样支持，用 `PostMessage(m_pMainWnd, WM_COMMAND, ID_APP_TRAFFIC)` 转发给主窗口
+  （`ID_APP_TRAFFIC` 只有主窗口有处理函数）。
+- 18 个语言文件都补了 `IDS_OPEN_APP_TRAFFIC`：简中「打开程序流量统计」、繁中「開啟程式流量統計」、
+  日文「アプリ別通信量を開く」、韩文「앱별 트래픽 통계 열기」，其余语言回落到英文。
+
+### 采集健壮性（针对「重启后不记录」的加固）
+
+先看现场：重启于 20:28:54，进程 20:29:31 起来，`error.log` 有
+`20:29:43 App traffic: ETW session started`；`logman query -ets` 显示会话在跑、缓冲区 15 秒内
+从 112963 涨到 113028；`app_traffic.dat` 的 mtime 一路在走（22:41:57），对话框里 DeepSeek Harness
+的下载量 8 分钟内 773.9 MB → 835.8 MB。**采集本身是好的**，所以做的是加固而不是改判定逻辑：
+
+- `CEtwAppTraffic::IsSessionAlive()`：用 `ControlTraceW(..., EVENT_TRACE_CONTROL_QUERY)` 查会话是否还注册着。
+  ETW 会话被别人 `ControlTrace(STOP)` 掉或被系统回收时，采集会**静默停止**、内存里没有任何异常，
+  这是「看起来不记录了」最可能的真实成因。
+- `CTrafficMonitorDlg::OnTimer` 的 MAIN_TIMER：每 30 秒检查一次，`IsRunning()` 为真但会话已失效时
+  `Stop()` + `Start()` 重建，并写 `error.log` 记录（`App traffic: ETW session was closed externally, re-created`）。
+- 落盘节奏：`FlushIfDirty()` 的节流 60 秒 → 20 秒，并改成主定时器每 15 秒主动调一次。
+  原来只有「今日总流量变化 ≥10MB」才会触发 `SaveHistoryTraffic()`，机器闲置时按程序统计的数据
+  可能很久不落盘，异常退出就丢；现在最多丢 20 秒。

@@ -364,8 +364,31 @@ BOOL CTaskBarSettingsDlg::OnInitDialog()
     m_double_click_combo.AddString(CCommon::LoadText(IDS_OPEN_OPTION_SETTINGS));
     m_double_click_combo.AddString(CCommon::LoadText(IDS_OPEN_TASK_MANAGER));
     m_double_click_combo.AddString(CCommon::LoadText(IDS_SPECIFIC_APP));
+    m_double_click_combo.AddString(CCommon::LoadText(IDS_OPEN_APP_TRAFFIC));
     m_double_click_combo.AddString(CCommon::LoadText(IDS_NONE));
-    m_double_click_combo.SetCurSel(static_cast<int>(m_data.double_click_action));
+    // The taskbar combo has no "change skin" row, so the row index is not the
+    // DoubleClickAction value any more: bind each row to its action explicitly.
+    {
+        const DoubleClickAction actions[] = {
+            DoubleClickAction::CONNECTION_INFO, DoubleClickAction::HISTORY_TRAFFIC,
+            DoubleClickAction::SHOW_MORE_INFO, DoubleClickAction::OPTIONS,
+            DoubleClickAction::TASK_MANAGER, DoubleClickAction::SEPCIFIC_APP,
+            DoubleClickAction::APP_TRAFFIC, DoubleClickAction::NONE
+        };
+        int count = m_double_click_combo.GetCount();
+        for (int i = 0; i < count && i < static_cast<int>(sizeof(actions) / sizeof(actions[0])); i++)
+            m_double_click_combo.SetItemData(i, static_cast<DWORD_PTR>(actions[i]));
+        int cur_sel = 0;
+        for (int i = 0; i < count; i++)
+        {
+            if (m_double_click_combo.GetItemData(i) == static_cast<DWORD_PTR>(m_data.double_click_action))
+            {
+                cur_sel = i;
+                break;
+            }
+        }
+        m_double_click_combo.SetCurSel(cur_sel);
+    }
 
     m_digit_number_combo.AddString(_T("3"));
     m_digit_number_combo.AddString(_T("4"));
@@ -695,7 +718,9 @@ void CTaskBarSettingsDlg::OnBnClickedSpecifyEachItemColorCheck()
 void CTaskBarSettingsDlg::OnCbnSelchangeDoubleClickCombo()
 {
     // TODO: 在此添加控件通知处理程序代码
-    m_data.double_click_action = static_cast<DoubleClickAction>(m_double_click_combo.GetCurSel());
+    int sel = m_double_click_combo.GetCurSel();
+    if (sel >= 0)
+        m_data.double_click_action = static_cast<DoubleClickAction>(m_double_click_combo.GetItemData(sel));
     EnableControl();
 }
 

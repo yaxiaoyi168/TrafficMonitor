@@ -1239,6 +1239,10 @@ void CTaskBarDlg::OnLButtonDblClk(UINT nFlags, CPoint point)
     case DoubleClickAction::SEPCIFIC_APP:
         ShellExecuteW(NULL, _T("open"), (theApp.m_taskbar_data.double_click_exe).c_str(), NULL, NULL, SW_NORMAL);   //打开指定程序，默认任务管理器
         break;
+    case DoubleClickAction::APP_TRAFFIC:
+        if (theApp.m_pMainWnd != nullptr)
+            ::PostMessage(theApp.m_pMainWnd->GetSafeHwnd(), WM_COMMAND, ID_APP_TRAFFIC, 0);  //打开程序流量统计
+        break;
     default:
         break;
     }

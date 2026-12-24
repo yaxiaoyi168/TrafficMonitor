@@ -141,6 +141,16 @@ void CEtwAppTraffic::Stop()
     m_running = false;
 }
 
+bool CEtwAppTraffic::IsSessionAlive()
+{
+    if (m_session_handle == 0)
+        return false;
+    std::vector<BYTE> buf = MakeSessionProperties();
+    ULONG rc = ::ControlTraceW(m_session_handle, kSessionName,
+        reinterpret_cast<PEVENT_TRACE_PROPERTIES>(buf.data()), EVENT_TRACE_CONTROL_QUERY);
+    return rc == ERROR_SUCCESS;
+}
+
 void CEtwAppTraffic::CleanupSession()
 {
     if (m_session_handle != 0)

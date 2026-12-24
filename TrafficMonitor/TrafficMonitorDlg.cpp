@@ -1636,6 +1636,20 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
     if (nIDEvent == MAIN_TIMER)
     {
         m_timer_cnt++;
+
+        //按程序统计的流量：数据只在内存中累积，定期落盘（内部有20秒节流）
+        if (m_timer_cnt % 15 == 0)
+            m_app_traffic.FlushIfDirty();
+
+        //ETW会话可能被其他工具或系统关闭，此时采集会静默停止，这里定期检查并重建
+        if (m_timer_cnt % 30 == 0 && m_etw_app_traffic.IsRunning() && !m_etw_app_traffic.IsSessionAlive())
+        {
+            m_etw_app_traffic.Stop();
+            if (m_etw_app_traffic.Start())
+                CCommon::WriteLog(_T("App traffic: ETW session was closed externally, re-created"), theApp.m_log_path.c_str());
+            else
+                CCommon::WriteLog(_T("App traffic: failed to re-create ETW session"), theApp.m_log_path.c_str());
+        }
         if (m_first_start)      //这个if语句在程序启动后1秒执行
         {
             //将设置窗口置顶的处理放在这里是用于解决
@@ -2733,6 +2747,9 @@ void CTrafficMonitorDlg::OnLButtonDblClk(UINT nFlags, CPoint point)
         break;
     case DoubleClickAction::CHANGE_SKIN:
         OnChangeSkin();             //双击后弹出“更换皮肤”对话框
+        break;
+    case DoubleClickAction::APP_TRAFFIC:
+        OnAppTraffic();             //双击后弹出“程序流量统计”对话框
         break;
     default:
         break;
