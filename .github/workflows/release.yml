@@ -50,9 +50,24 @@ jobs:
           body: |
             ## TrafficMonitor fork — 按程序流量统计
 
-            - 新增「程序流量统计」：主菜单 → 其他功能 → 程序流量统计，可查最近 24 小时 / 7 天 / 30 天每个程序的上传、下载与总量（ETW 内核网络事件，数据按天保存在 EXE 同目录 `app_traffic.dat`，保留 30 天）
-            - 构建：GitHub Actions `Release` 工作流，Release x64 完整版
-            - 校验：`tests/Test-AppTrafficList.ps1` 原生控件回归检查通过
-            - 详细说明见仓库 DEVLOG.md
+            ### 功能
+
+            - **程序流量统计**：主菜单 → 其他功能 → 程序流量统计，查看最近 24 小时 / 7 天 / 30 天每个程序的上传、下载与总量，条形图按总量从高到低排列
+            - 数据来自 ETW 内核网络事件（`Microsoft-Windows-Kernel-Network`），按天保存在 EXE 同目录 `app_traffic.dat`，保留 30 天
+            - 也可把它绑到**双击动作**：设置 → 双击动作 → 「打开程序流量统计」（主窗口与任务栏窗口都支持）
+
+            ### 本次更新
+
+            - 双击动作新增「打开程序流量统计」
+            - 修复任务栏设置里双击动作下拉的行号错位（选「无」原本会存成「更换皮肤」）
+            - ETW 会话看门狗：每 30 秒检查会话是否仍存活，被外部关闭时自动重建并记录日志
+            - 落盘更勤：节流 60 秒 → 20 秒，主定时器每 15 秒刷一次，异常退出最多丢 20 秒数据
+
+            ### 构建与校验
+
+            - GitHub Actions `Release` 工作流，Release x64 完整版
+            - 打包前跑 `tests/Test-AppTrafficList.ps1` 原生控件回归检查
+            - 使用说明与实现细节见仓库 `DEVLOG.md`
+            - 本版需要管理员权限运行（ETW 采集要求）
           files: TrafficMonitor_${{ github.ref_name }}_x64.zip
           generate_release_notes: true
