@@ -360,3 +360,5 @@ Visual Studio 18 镜像，未装 MFC，报 `error MSB8041: MFC libraries are req
 - `runs-on: windows-latest` → `windows-2022`（该镜像含 MFC 组件，dev-build 一直用它）
 - 去掉 `on.push.tags: ['v*']`，只留 `workflow_dispatch` —— tag 的完整版发布交给 `release.yml`，
   避免同一 tag 出现一个红叉工作流；lite（x86/x64/arm64ec）需要时手动跑。
+- 验证：改到 `windows-2022` 后手动 dispatch 一次，`x64_build`、`x86_build`、`arm64ec_build` 全部 **success**；
+  同一 commit 的 `Dev Build (x64)` 也 success。
