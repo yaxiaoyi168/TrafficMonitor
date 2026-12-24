@@ -321,3 +321,18 @@ PASS: native ListView sends WM_DRAWITEM (2), row height=193, insertion order pre
   - 每行：程序名（左）+ 合计（右）+ 上传/下载明细 + 蓝色比例条；行高足够、无重叠、滚动条正常
 - 结论：列表渲染问题（`a421ad5` 时只剩一条蓝条）已解决，条形、文字、数值均正常显示。
   三档筛选、长名称、缩放、重开后的数据一致性和 30 天稳定性尚未逐项验收（见第 10 节）。
+
+---
+
+## 14. 2026-12-24：持续交付（CD）与首个 Release
+
+- 新增 `.github/workflows/release.yml`：
+  - 触发：推送 `v*` tag（发版 = 打 tag）
+  - 步骤：checkout → `setup-msbuild` → 原生控件回归测试 → `TrafficMonitor.sln` Release x64 完整版 →
+    打包 `TrafficMonitor_<tag>_x64.zip`（`TrafficMonitor.exe` + `*.dll` + `language/` + `skins/`）→
+    `softprops/action-gh-release@v2` 创建 GitHub Release 并上传 zip，自动生成 release notes
+  - 权限：`contents: write`（使用内置 `GITHUB_TOKEN`）
+- 首个发布：tag `v1.86-apptraffic.1`，Release 页面：
+  `https://github.com/yaxiaoyi168/TrafficMonitor/releases/tag/v1.86-apptraffic.1`
+- 本地清理：旧版 `D:\Program\TrafficMonitor`（原版 V1.86，4.14 MB，含 config/skins）已整目录删除；
+  新版仍在 `D:\Program\TrafficMonitor-dev` 运行。以后每打一次 tag 即出一个 Release，无需本机编译。

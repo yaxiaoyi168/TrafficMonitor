@@ -1,0 +1,58 @@
+name: Release
+
+# 持续交付：推送 v* tag 时编译 Release x64 完整版，打包并创建 GitHub Release。
+# 本地不装 VS/SDK，全部在 GitHub Actions 完成。
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-2022
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add msbuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Check native application traffic list
+        shell: powershell
+        run: ./tests/Test-AppTrafficList.ps1
+
+      - name: Build Release x64
+        run: msbuild TrafficMonitor.sln -p:configuration=Release -p:platform=x64 -p:platformToolset=v143 -m -v:m -consoleloggerparameters:Summary
+
+      - name: Package release zip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = 'release-stage'
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          Get-ChildItem 'Bin\x64\Release' -File | Where-Object { $_.Extension -in '.exe','.dll' } | Copy-Item -Destination $stage
+          Copy-Item 'TrafficMonitor\language' -Destination (Join-Path $stage 'language') -Recurse
+          Copy-Item 'TrafficMonitor\skins' -Destination (Join-Path $stage 'skins') -Recurse
+          if (-not (Test-Path (Join-Path $stage 'TrafficMonitor.exe'))) { throw 'TrafficMonitor.exe missing' }
+          $zip = "TrafficMonitor_${{ github.ref_name }}_x64.zip"
+          Compress-Archive -Path "$stage\*" -DestinationPath $zip -Force
+          Get-ChildItem $stage | Select-Object Name,Length | Format-Table -AutoSize
+          Write-Output "zip=$zip"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: TrafficMonitor ${{ github.ref_name }} (x64)
+          body: |
+            ## TrafficMonitor fork — 按程序流量统计
+
+            - 新增「程序流量统计」：主菜单 → 其他功能 → 程序流量统计，可查最近 24 小时 / 7 天 / 30 天每个程序的上传、下载与总量（ETW 内核网络事件，数据按天保存在 EXE 同目录 `app_traffic.dat`，保留 30 天）
+            - 构建：GitHub Actions `Release` 工作流，Release x64 完整版
+            - 校验：`tests/Test-AppTrafficList.ps1` 原生控件回归检查通过
+            - 详细说明见仓库 DEVLOG.md
+          files: TrafficMonitor_${{ github.ref_name }}_x64.zip
+          generate_release_notes: true
