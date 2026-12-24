@@ -6,7 +6,6 @@
 #include "AppTrafficDlg.h"
 #include "afxdialogex.h"
 #include "Common.h"
-#include <algorithm>
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -38,21 +37,46 @@ BEGIN_MESSAGE_MAP(CAppTrafficDlg, CBaseDialog)
     ON_BN_CLICKED(IDC_APP_TRAFFIC_24H, &CAppTrafficDlg::OnBnClicked24h)
     ON_BN_CLICKED(IDC_APP_TRAFFIC_7D, &CAppTrafficDlg::OnBnClicked7d)
     ON_BN_CLICKED(IDC_APP_TRAFFIC_30D, &CAppTrafficDlg::OnBnClicked30d)
-    ON_WM_MEASUREITEM()
+    ON_WM_SIZE()
+    ON_WM_TIMER()
+    ON_WM_DESTROY()
 END_MESSAGE_MAP()
 
-// The owner-drawn ListView sends WM_MEASUREITEM to its parent window, not to
-// itself, so the row height has to be answered here. Without this handler the
-// variable owner-draw list gets a zero height and renders nothing.
-void CAppTrafficDlg::OnMeasureItem(int nIDCtl, LPMEASUREITEMSTRUCT lpMeasureItemStruct)
+void CAppTrafficDlg::LayoutControls()
 {
-    if (nIDCtl == IDC_APP_TRAFFIC_LIST && lpMeasureItemStruct != nullptr
-        && lpMeasureItemStruct->CtlType == ODT_LISTVIEW)
-    {
-        lpMeasureItemStruct->itemHeight = theApp.DPI(46);
+    if (!m_ready)
         return;
-    }
-    CBaseDialog::OnMeasureItem(nIDCtl, lpMeasureItemStruct);
+    CRect client;
+    GetClientRect(&client);
+    CRect list = GetControlRect(IDC_APP_TRAFFIC_LIST);
+    const int margin = list.left;
+    const int summary_height = DPI(36);
+    const int summary_top = max(list.top + DPI(64), client.bottom - margin - summary_height);
+    m_list.SetWindowPos(nullptr, margin, list.top, max(0, client.Width() - 2 * margin),
+        max(0, summary_top - DPI(6) - list.top), SWP_NOZORDER | SWP_NOACTIVATE);
+    GetDlgItem(IDC_APP_TRAFFIC_TOTAL)->SetWindowPos(nullptr, margin, summary_top,
+        max(0, client.Width() - 2 * margin), summary_height, SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void CAppTrafficDlg::OnSize(UINT nType, int cx, int cy)
+{
+    CBaseDialog::OnSize(nType, cx, cy);
+    if (nType != SIZE_MINIMIZED)
+        LayoutControls();
+}
+
+void CAppTrafficDlg::OnTimer(UINT_PTR nIDEvent)
+{
+    if (nIDEvent == 1)
+        RefreshList();
+    CBaseDialog::OnTimer(nIDEvent);
+}
+
+void CAppTrafficDlg::OnDestroy()
+{
+    m_ready = false;
+    KillTimer(1);
+    CBaseDialog::OnDestroy();
 }
 
 BOOL CAppTrafficDlg::OnInitDialog()
@@ -65,16 +89,17 @@ BOOL CAppTrafficDlg::OnInitDialog()
     // CBaseDialog::OnInitDialog through their TXT_ resource text.
 
     InitListCtrl();
+    m_ready = true;
+    LayoutControls();
     SetRange(1);
+    SetTimer(1, 2000, nullptr);
 
     return TRUE;
 }
 
 void CAppTrafficDlg::InitListCtrl()
 {
-    // The control is owner-drawn (LVS_OWNERDRAWFIXED set in the dialog resource),
-    // so it needs exactly one full-width column and no grid lines.
-    m_list.SetExtendedStyle(m_list.GetExtendedStyle() | LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+    m_list.Initialize();
 }
 
 void CAppTrafficDlg::SetRange(int days)
@@ -110,13 +135,9 @@ CString CAppTrafficDlg::FormatBytes(unsigned __int64 bytes)
 
 void CAppTrafficDlg::RefreshList()
 {
+    m_list.CaptureViewState();
     // Largest first, matching the ordering CAppTrafficStore::Query already applies.
     m_items = m_store.Query(m_range_days);
-    std::sort(m_items.begin(), m_items.end(), [](const AppTrafficItem& a, const AppTrafficItem& b)
-    {
-        return a.Total() > b.Total();
-    });
-
     m_list.SetItems(&m_items);
     m_list.RefreshRows();
 

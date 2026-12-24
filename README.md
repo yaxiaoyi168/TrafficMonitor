@@ -1,5 +1,11 @@
 **简体中文 | [English](./README_en-us.md)**
 
+## 本 Fork 的程序流量统计
+
+定制功能、开发记录、当前问题和验证状态见 [DEVLOG.md](./DEVLOG.md)。
+2026-12-24 已修正列表自绘样式与行高，原生控件回归检查通过；新版 EXE 尚待编译、部署和视觉验收。
+
+
 [![Badge](https://img.shields.io/badge/link-996.icu-%23FF4D5B.svg?style=flat-square)](https://996.icu/#/en_US)
 [![LICENSE](https://img.shields.io/badge/license-Anti%20996-blue.svg?style=flat-square)](https://github.com/996icu/996.ICU/blob/master/LICENSE)
 [![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/zhongyang219/TrafficMonitor/main.yml?branch=master&label=Release%20CI&logo=github&style=flat-square)](https://github.com/zhongyang219/TrafficMonitor/actions?query=workflow:"Release+CI")

@@ -26,8 +26,10 @@ protected:
     // so it must stay alive (and keep its address) while the dialog is open.
     std::vector<AppTrafficItem> m_items;
     int m_range_days{ 1 };
+    bool m_ready{ false };
 
     void InitListCtrl();
+    void LayoutControls();
     void SetRange(int days);
     void RefreshList();
     void UpdateSummary(const std::vector<AppTrafficItem>& items);
@@ -42,5 +44,7 @@ public:
     afx_msg void OnBnClicked24h();
     afx_msg void OnBnClicked7d();
     afx_msg void OnBnClicked30d();
-    afx_msg void OnMeasureItem(int nIDCtl, LPMEASUREITEMSTRUCT lpMeasureItemStruct);
+    afx_msg void OnSize(UINT nType, int cx, int cy);
+    afx_msg void OnTimer(UINT_PTR nIDEvent);
+    afx_msg void OnDestroy();
 };

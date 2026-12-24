@@ -15,19 +15,23 @@ public:
     CAppTrafficListCtrl();
     virtual ~CAppTrafficListCtrl();
 
+    void Initialize();
+    void CaptureViewState();
+
     // The vector must stay alive while the control displays it (owned by the dialog).
     void SetItems(const std::vector<AppTrafficItem>* items);
 
     // Replaces the content with the given items: clears the control and re-inserts
-    // one blank row per item. The data itself lives in the caller's vector.
+    // one accessible named row per item. Data lives in the caller's vector.
     void RefreshRows();
 
     static CString FormatBytes(unsigned __int64 bytes);
 
 protected:
     virtual void DrawItem(LPDRAWITEMSTRUCT lpDrawItemStruct);
-    virtual void MeasureItem(LPMEASUREITEMSTRUCT lpMeasureItemStruct);
     afx_msg void OnSize(UINT nType, int cx, int cy);
+    afx_msg void OnDestroy();
+    afx_msg void OnGetInfoTip(NMHDR* pNMHDR, LRESULT* pResult);
     DECLARE_MESSAGE_MAP()
 
 private:
@@ -39,6 +43,10 @@ private:
     const std::vector<AppTrafficItem>* m_items{ nullptr };
     CFont m_font_name;
     CFont m_font_value;
+    CImageList m_row_images;
+    CString m_upload_label;
+    CString m_download_label;
+    std::wstring m_selected_path;
+    std::wstring m_top_path;
     unsigned __int64 m_max_total{};
-    int m_row_height{ 0 };
 };

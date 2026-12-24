@@ -28,6 +28,10 @@ jobs:
           Get-ChildItem "${env:ProgramFiles}\Microsoft Visual Studio\2022" -Directory | Select-Object Name
           Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include" -Directory -EA SilentlyContinue | Select-Object Name
 
+      - name: Check native application traffic list
+        shell: powershell
+        run: ./tests/Test-AppTrafficList.ps1
+
       - name: Build Release x64
         run: msbuild TrafficMonitor.sln -p:configuration=Release -p:platform=x64 -p:platformToolset=v143 -m -v:m -consoleloggerparameters:Summary
 
