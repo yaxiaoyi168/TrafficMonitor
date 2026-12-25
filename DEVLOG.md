@@ -3,9 +3,9 @@
 > fork 仓库：`https://github.com/yaxiaoyi168/TrafficMonitor`（上游：zhongyang219/TrafficMonitor）
 > 工作副本：`C:\Users\xiaoyi\Documents\deepseek-harness\default-workspace\TrafficMonitor`
 > 开发目录（运行用）：`D:\Program\TrafficMonitor-dev`
-> 最后更新：2026-12-25（第 17 节为未发布、未验收的工作区改动）
+> 最后更新：2026-12-25（第 18 节为采集核心重构的复盘，随 `v1.86-apptraffic.4` 发布）
 
-> 最近一次发布：`v1.86-apptraffic.2`（2026-12-24 23:50）。双击动作接入与采集加固已随该 tag 编译发布；
+> 最近一次发布：`v1.86-apptraffic.3`（2026-12-25 22:45），包含第 17 节的采集核心重构，本机实测通过。
 > 本机 `D:\Program\TrafficMonitor-dev` 已换成同一份二进制。早期视觉验收细节见第 12、13 节。
 
 ---
@@ -469,3 +469,60 @@ exe 自身带 `RUNASADMIN` 兼容性标记（`HKCU\...\AppCompatFlags\Layers`）
 待验收：Actions 上的回归和完整构建通过后，保留运行目录历史与配置，部署对应产物；分别测试迅雷普通下载/BT、持续大流量、暂停恢复、进程退出重开、系统重启，并记录时间段内下载增量及丢失/未归属诊断。未通过前此功能仍视为未完成。
 
 统计边界：仅统计监控运行且 ETW 正常期间的事件；无法补回旧版漏掉的 UDP/IPv6、未运行期间和已丢失事件。旧版逐日数据在精确窗口边缘只能近似显示；代理/TUN 和局域网等多进程转发流量也不能简单将每个应用的总和等同于外网账单。
+
+
+## 18. 2026-12-25 23:20：复盘 —— 上一版采集错在哪，这份实现值得学什么
+
+第 17 节的改动已随 `2fe098a` 构建、以 `v1.86-apptraffic.3` 发布，本机实测有数据，用户确认「确实好了」。
+本节回答「上一版到底错在哪」，并把可迁移的写法固化下来，避免同类错误再犯。
+
+### 18.1 一句话结论
+
+上一版的错不是「少算了一点」，而是**把「测不到」写成了「没有」**：事件 ID 用错，整类流量漏掉还把连接事件
+的元数据当字节；归属失败直接 `return`，字节消失且不留痕迹；负缓存永久化，一次 `OpenProcess` 失败就让
+该 PID 终身不计账。三个错误叠加后界面上依然有数字——所以我当时的验收标准（「列表里能看到数」）本身就是错的。
+
+### 18.2 逐条对照
+
+| # | 缺陷 | 旧实现（`2165688`） | 实际后果 | 现在的做法 |
+|---|---|---|---|---|
+| 1 | 事件 ID 映射 | `switch` 只认 `10/11/12/13` | IPv6、UDP 全为 0；`12/13` 是连接/断开事件，负载被 `memcpy` 当字节读 → 既漏又虚增 | 按 provider 模板映射 `10/11` TCP4、`26/27` TCP6、`42/43` UDP4、`58/59` UDP6；`version != 0` 归 Invalid |
+| 2 | 长度/范围校验 | 只判 `UserDataLength < 8` | 短包被当成 pid+bytes 读，错位数值进账 | IPv4 要求 ≥20、IPv6 要求 ≥44；`bytes > 256 MiB` 归 Invalid，`bytes == 0` 归 Ignored |
+| 3 | 归属失败 | `if (path.empty()) return;` | 字节静默消失，面板上看不出少了什么 | 记进 `[Unattributed traffic]` 行，同时累加 `m_unattributed_bytes` 上诊断 |
+| 4 | 负缓存永久化 | `m_path_cache[pid] = path` 无条件写（含空串） | 启动瞬间 `OpenProcess` 失败 → 该 PID 终身不计；系统进程永久空 | `entry.retry_after = now + 1000`，仅当 `handle == nullptr && now < retry_after` 才返回空，一秒后重试 |
+| 5 | PID 复用 | 只缓存路径 | 进程退出、PID 被复用后，流量记到旧程序名下 | 持有 `PROCESS_QUERY_LIMITED_INFORMATION` 句柄，用 `GetProcessTimes` 校验 `event_time ∈ [created, exited]`，不符就重开句柄 |
+| 6 | 时间基准 | `AddTraffic(path, bytes, 0)` 用墙上时钟 | ETW 延迟消费、跨午夜时记进错误日期桶 | 用 `event->EventHeader.TimeStamp` 转 epoch，再按 `epoch / 60 * 60` 归 UTC 分钟桶 |
+| 7 | 会话看门狗 | `IsSessionAlive()` 要求 `m_session_handle != 0` | 句柄失效就永远认为会话死了；反过来线程退出但 `IsRunning()` 变假则永不重启 | `EnsureRunning() = (IsRunning() && IsSessionAlive()) || Start()`，主定时器每 5 秒一次 |
+| 8 | 落盘 | 每个事件直接加锁 `AddTraffic` + 整文件重写；`Save()` 先清 dirty | 高频事件下锁与 IO 抖动；保存失败后 dirty 已清，不再重试 → 一次性丢数据 | 4096 事件或 500 ms 批量 flush；`S` 追加分钟绝对快照（幂等可重放）+ 每 UTC 日一次 `M` 全量原子压缩；`tmp` → `FlushFileBuffers` → `MoveFileEx(REPLACE_EXISTING \| WRITE_THROUGH)`；失败保持 dirty，成功只清已写桶的修订 |
+| 9 | 查询语义 | `DateKeyOffset(days - 1)` 按自然日取整 | 「最近 24 小时」其实是「今天」，凌晨打开几乎为空 | `cutoff = Minute(now - days * 86400)` 滚动窗口；旧逐日记录按 `[begin, end]` 重叠并入并标注近似 |
+| 10 | 验收 | 看界面有没有数 | 上面 9 条错误都能产出「看起来正常」的数字 | 解码器单测 + 存储语义单测 + 真机 ETW 端到端 |
+
+### 18.3 六条可迁移的写法
+
+1. **先把解析抽成纯函数，再谈采集。** `AppTrafficEvent.h` 不碰任何 ETW 句柄，只吃
+   `(id, version, payload, len)`，所以能在 CI 里穷举八类事件、短包、版本不匹配、回环地址。
+   一旦这段逻辑长在回调里，就只能靠真机流量碰运气。
+2. **别用 bool 表达三态。** `Ignored / Invalid / Traffic / Loopback` 四态里，`Ignored` 是「不该管」，
+   `Invalid` 是「该管但坏了」；混成 `bool` 就等于把 bug 藏进正常分支——我上一版正是把 `12/13` 当成了正常流量。
+3. **把缺口做成可见的数字。** `lost_events / lost_buffers / unattributed / invalid / loopback / restarts`
+   全部进诊断面板。用户能看到「未归属 xxx MB」，就会来问；只看到「总数偏小」，谁也说不清。
+4. **缓存要有两个维度：失败可过期 + 身份可校验。** 只做前者会串账（PID 复用记到别人头上），
+   只做后者会让瞬时失败永久化（启动瞬间没打开就永远没打开）。
+5. **追加 + 压缩，而不是每次重写。** 增量写绝对快照，中断后重放是幂等的；全量压缩一天一次。
+   写盘必须 `tmp` → `FlushFileBuffers` → `MoveFileEx(REPLACE_EXISTING | WRITE_THROUGH)` 原子替换。
+6. **一切以事件时间为准。** ETW 事件可能延迟投递，用 `now` 记桶在午夜和积压时会算错窗口。
+
+### 18.4 我现在的验收标准
+
+- CI 三项全 PASS（已在 `51801264566` 证）：解码器单测、存储语义单测、真机 ETW 端到端
+  （`Live download: body=1048576, process ETW download=1056366`，差额约 7 KB 为 HTTP 头）
+- 真机：迅雷普通下载与 BT 各跑一次，`unattributed` 接近 0、`lost_events` / `lost_buffers` 不增长
+- 重启后 `app_traffic.dat` 的 mtime 持续更新、分钟桶连续
+- 24 小时 / 7 天 / 30 天切换时总量单调不减（除保留期裁剪外）
+
+### 18.5 统计边界（不变）
+
+仅统计监控运行且 ETW 正常期间的事件；无法补回旧版漏掉的 UDP/IPv6、未运行期间与已丢失事件；
+旧逐日记录在精确窗口边缘只能近似显示；代理/TUN 与局域网多进程转发的流量不能等同于外网账单。
+
+本节为文档变更，但仍按 `v*` tag 走一遍完整构建与测试再发布：`v1.86-apptraffic.4`。
