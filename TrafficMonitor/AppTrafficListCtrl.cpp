@@ -101,7 +101,9 @@ void CAppTrafficListCtrl::RefreshRows()
     for (int i = 0; i < count; ++i)
     {
         const auto& item = (*m_items)[i];
-        InsertItem(i, item.DisplayName().c_str());
+        const CString name = item.exe_path == L"[Unattributed traffic]" ?
+            CCommon::LoadText(L"IDS_APP_TRAFFIC_UNATTRIBUTED") : CString(item.DisplayName().c_str());
+        InsertItem(i, name);
         if (item.exe_path == m_selected_path)
             SetItemState(i, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
         if (item.exe_path == m_top_path)
@@ -256,6 +258,7 @@ void CAppTrafficListCtrl::DrawItem(LPDRAWITEMSTRUCT lpDrawItemStruct)
     dc.SelectObject(&m_font_name);
     dc.SetTextColor(kTextName);
     CString name(item.DisplayName().c_str());
+    if (item.exe_path == L"[Unattributed traffic]") name = CCommon::LoadText(L"IDS_APP_TRAFFIC_UNATTRIBUTED");
     dc.DrawText(name, rc_name, DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
 
     dc.SelectObject(&m_font_value);

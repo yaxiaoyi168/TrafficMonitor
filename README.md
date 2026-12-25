@@ -5,6 +5,8 @@
 定制功能、开发记录、当前问题和验证状态见 [DEVLOG.md](./DEVLOG.md)。
 2026-12-24 已修正列表自绘样式与行高；GitHub Actions 编译与原生控件回归检查通过，新版 EXE 已部署并通过真机验收，见 DEVLOG.md 第 13 节。
 
+**2026-12-25 统计准确性修复尚未验收**：当前工作区已重构 TCP/UDP IPv4/IPv6 采集、PID 归属、滚动时间窗口和历史持久化；新增生产代码回放测试与真实 ETW 下载/会话恢复测试，并接入 Actions。当前会话无法访问已配置的 WSL，未提交、未触发新构建、未替换运行中的 EXE；不能将以上源码改动视为已通过测试。详情与待完成步骤见 DEVLOG.md 第 17 节。
+
 下载：[Releases](https://github.com/yaxiaoyi168/TrafficMonitor/releases) 里的最新 `TrafficMonitor_v*_x64.zip`（x64 完整版）。
 
 

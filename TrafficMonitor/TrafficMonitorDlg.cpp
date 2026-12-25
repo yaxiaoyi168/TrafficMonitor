@@ -695,7 +695,7 @@ void CTrafficMonitorDlg::SaveHistoryTraffic()
 {
     // 使用增量保存，只更新第一行和今天的记录，减少I/O操作
     m_history_traffic.SaveTodayOnly();
-    // 按程序统计的数据在内部做了60秒节流
+    // 按程序统计的数据在内部做了20秒节流
     m_app_traffic.FlushIfDirty();
 }
 
@@ -1638,17 +1638,21 @@ void CTrafficMonitorDlg::OnTimer(UINT_PTR nIDEvent)
         m_timer_cnt++;
 
         //按程序统计的流量：数据只在内存中累积，定期落盘（内部有20秒节流）
-        if (m_timer_cnt % 15 == 0)
+        if (m_timer_cnt % 5 == 0)
             m_app_traffic.FlushIfDirty();
 
         //ETW会话可能被其他工具或系统关闭，此时采集会静默停止，这里定期检查并重建
-        if (m_timer_cnt % 30 == 0 && m_etw_app_traffic.IsRunning() && !m_etw_app_traffic.IsSessionAlive())
+        if (m_timer_cnt % 5 == 0)
         {
-            m_etw_app_traffic.Stop();
-            if (m_etw_app_traffic.Start())
-                CCommon::WriteLog(_T("App traffic: ETW session was closed externally, re-created"), theApp.m_log_path.c_str());
-            else
-                CCommon::WriteLog(_T("App traffic: failed to re-create ETW session"), theApp.m_log_path.c_str());
+            const bool was_running = m_etw_app_traffic.IsRunning();
+            const auto restarts = m_etw_app_traffic.GetDiagnostics().restarts;
+            if (!m_etw_app_traffic.EnsureRunning())
+            {
+                if (was_running || m_timer_cnt % 60 == 0)
+                    CCommon::WriteLog((L"App traffic: " + m_etw_app_traffic.GetLastError()).c_str(), theApp.m_log_path.c_str());
+            }
+            else if (m_etw_app_traffic.GetDiagnostics().restarts != restarts)
+                CCommon::WriteLog(_T("App traffic: ETW collector recovered"), theApp.m_log_path.c_str());
         }
         if (m_first_start)      //这个if语句在程序启动后1秒执行
         {
@@ -2679,7 +2683,7 @@ void CTrafficMonitorDlg::OnTrafficHistory()
 
 void CTrafficMonitorDlg::OnAppTraffic()
 {
-    CAppTrafficDlg appTrafficDlg(m_app_traffic);
+    CAppTrafficDlg appTrafficDlg(m_app_traffic, m_etw_app_traffic);
     appTrafficDlg.DoModal();
 }
 

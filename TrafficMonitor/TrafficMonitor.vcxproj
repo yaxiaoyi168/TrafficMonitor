@@ -780,6 +780,7 @@
     <ClInclude Include="AppTrafficListCtrl.h" />
     <ClInclude Include="AppTrafficStore.h" />
     <ClInclude Include="EtwAppTraffic.h" />
+    <ClInclude Include="AppTrafficEvent.h" />
     <ClInclude Include="CalendarHelper.h" />
     <ClInclude Include="CAutoAdaptSettingsDlg.h" />
     <ClInclude Include="ClassicalTaskbarDlg.h" />

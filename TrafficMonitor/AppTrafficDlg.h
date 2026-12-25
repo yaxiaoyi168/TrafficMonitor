@@ -4,6 +4,7 @@
 #include "BaseDialog.h"
 #include "AppTrafficStore.h"
 #include "AppTrafficListCtrl.h"
+#include "EtwAppTraffic.h"
 
 // Dialog listing per-application network traffic with a 24h / 7d / 30d filter.
 class CAppTrafficDlg : public CBaseDialog
@@ -11,7 +12,7 @@ class CAppTrafficDlg : public CBaseDialog
     DECLARE_DYNAMIC(CAppTrafficDlg)
 
 public:
-    CAppTrafficDlg(CAppTrafficStore& store, CWnd* pParent = NULL);
+    CAppTrafficDlg(CAppTrafficStore& store, CEtwAppTraffic& collector, CWnd* pParent = NULL);
     virtual ~CAppTrafficDlg();
 
 #ifdef AFX_DESIGN_TIME
@@ -20,6 +21,7 @@ public:
 
 protected:
     CAppTrafficStore& m_store;
+    CEtwAppTraffic& m_collector;
 
     CAppTrafficListCtrl m_list;
     // Items currently displayed; the owner-drawn list keeps a pointer to this vector,

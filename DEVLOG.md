@@ -3,7 +3,7 @@
 > fork 仓库：`https://github.com/yaxiaoyi168/TrafficMonitor`（上游：zhongyang219/TrafficMonitor）
 > 工作副本：`C:\Users\xiaoyi\Documents\deepseek-harness\default-workspace\TrafficMonitor`
 > 开发目录（运行用）：`D:\Program\TrafficMonitor-dev`
-> 最后更新：2026-12-24
+> 最后更新：2026-12-25（第 17 节为未发布、未验收的工作区改动）
 
 > 最近一次发布：`v1.86-apptraffic.2`（2026-12-24 23:50）。双击动作接入与采集加固已随该 tag 编译发布；
 > 本机 `D:\Program\TrafficMonitor-dev` 已换成同一份二进制。早期视觉验收细节见第 12、13 节。
@@ -437,3 +437,35 @@ exe 自身带 `RUNASADMIN` 兼容性标记（`HKCU\...\AppCompatFlags\Layers`）
 先跑 `tests/Test-AppTrafficList.ps1` 做原生控件回归检查，再打包
 `TrafficMonitor_<tag>_x64.zip`（exe + dll + `language/` + `skins/`）并创建 GitHub Release。
 `dev-build.yml` 的 `paths-ignore` 含 `**.md`，所以只改文档的提交不会触发编译。
+
+## 17. 2026-12-25：统计准确性重构（源码已修改，尚未构建验收）
+
+### 已查实的缺陷
+
+- 本机 `Get-WinEvent -ListProvider Microsoft-Windows-Kernel-Network` 的事件模板确认：TCP4 收发为 `10/11`，TCP6 为 `26/27`，UDP4 为 `42/43`，UDP6 为 `58/59`，均为版本 0。原解析仅接受 `10/11/12/13`，其中 `12/13` 是连接/断开事件，不是 IPv6 流量。这会漏掉 UDP/IPv6，并可能将元数据错误累计为字节数。
+- 截图中的 `DownloadSDKServer.exe` 位于迅雷 SDK 目录，已累计一部分下载量，不能因其名称不是 Thunder.exe 而认定迅雷完全没统计。修复仍按实际产生流量的可执行文件展示，不把所有子进程强行归并到同一品牌。
+- 原 PID 路径缓存永久缓存失败结果，也没有防 PID 复用；原看门狗要求 `IsRunning()` 为真，但线程退出会将它改为假，导致无法恢复。
+- 原 `Query(1)` 只查询今天，不是滚动 24 小时。旧记录只有日期，无法补造分钟时间戳。旧保存流程可能提前清除 dirty 标记，保存失败后丢失重试机会。
+
+### 工作区修改
+
+- `AppTrafficEvent.h` 独立解码上述八类收发事件，检查版本与长度，排除连接/重传元数据和 127/8、::1、IPv4 映射回环；统计的是 ETW 收发字节，不是文件大小或物理链路字节。
+- `EtwAppTraffic` 使用独立会话名，更大的有界缓冲，持有进程句柄并校验创建/退出时间。失败路径查询只缓存一秒；无法归属的字节保存在「未归属」行，不静默删除。
+- 采集按进程和事件时间的 UTC 分钟桶批量入库；主窗口每五秒检查采集线程和会话并尝试恢复。正常停止先停止生产者并排空消费者，避免先取消消费导致尾部流量丢失。
+- 诊断显示采集状态、ETW 丢失事件/缓冲、未归属字节、异常/重启次数、保存错误，以及旧历史时间范围近似提示。任何采集中断都不能自动补回缺失字节。
+- 新记录采用滚动 N×24 小时，精度一分钟。v2 文件中 `M` 是压缩后的分钟总量，`S` 是追加的分钟绝对快照（读取时替换，不能再次累加），`D` 是旧版本地逐日记录。普通保存仅追加变化的桶，每 UTC 日首次保存时原子压缩；中断的无换行快照会被拒绝，避免覆盖正确计数。
+- 使用 Unicode 文件路径；备份旧版为 `.v1.bak`，坏记录源文件重写前备份为 `.recovery.bak`；未知版本或读取失败时禁止覆盖原历史。写盘失败保持 dirty，成功后仅清理已保存的桶修订，避免并发采集串账。
+- `tests/AppTrafficDecoderTests.cpp` 覆盖八类事件、版本/短包和回环；`tests/AppTrafficCollectorTests.cpp` 直接链接生产 Store/Etw，回放 EVENT_RECORD 并验证最终磁盘字节数、负缓存重试、旧时间 PID 防护、跨午夜时间窗口、迁移、Unicode、损坏输入、保存失败重试、并发保存、追加快照和截断恢复。
+- 两个 Actions 工作流新增 `tests/Test-AppTrafficCollector.ps1 -Live`。它使用 runner 现有 VS/SDK，编译独立 C++ 测试；真实 ETW 测试通过 WinHTTP 下载两次各 1 MiB 的测试数据，校验下载字节归属，并在两次之间仅停止自己的测试会话，验证线程退出后自动恢复。端点不可达、缺权限或丢事件都会使测试失败，不冒充通过。四类协议的精确覆盖目前由回放测试提供，真实下载测试不声称覆盖所有协议。
+
+### 已执行与未执行
+
+已执行：本机 ETW manifest/schema 对照；PowerShell 测试脚本语法解析；vcxproj XML 解析。后两项均 PASS，但不代表 C++ 能编译，更不是实际流量验收。
+
+未执行：新 C++ 测试、新完整构建、GitHub Actions 运行、新版真机迅雷下载与重启验证。没有 commit/push，没有触发旧源码构建，也没有改动 `D:\Program\TrafficMonitor-dev` 的 EXE、配置或历史。
+
+当前阻碍：执行 `wsl.exe -d Ubuntu-24.04 -- bash -lc 'pwd'` 返回 `WSL_E_DISTRO_NOT_FOUND`，`whoami` 证实当前身份为 `desktop-agopp2f\codexsandboxonline`，该身份的 `wsl.exe --list --verbose` 看不到发行版；这不能证明 xiaoyi 的发行版不存在，不要重装 Ubuntu。需要恢复可访问现有 Ubuntu-24.04 的执行环境，再从 WSL 检查 git diff、运行 Linux 可移植 decoder 测试，并在 YG 明确授权提交/推送后运行 Actions。开发版产物也已改为包含 language 目录，避免只更新 EXE 导致诊断文本缺失。
+
+待验收：Actions 上的回归和完整构建通过后，保留运行目录历史与配置，部署对应产物；分别测试迅雷普通下载/BT、持续大流量、暂停恢复、进程退出重开、系统重启，并记录时间段内下载增量及丢失/未归属诊断。未通过前此功能仍视为未完成。
+
+统计边界：仅统计监控运行且 ETW 正常期间的事件；无法补回旧版漏掉的 UDP/IPv6、未运行期间和已丢失事件。旧版逐日数据在精确窗口边缘只能近似显示；代理/TUN 和局域网等多进程转发流量也不能简单将每个应用的总和等同于外网账单。

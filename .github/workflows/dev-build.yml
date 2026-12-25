@@ -32,7 +32,14 @@ jobs:
         shell: powershell
         run: ./tests/Test-AppTrafficList.ps1
 
-      - name: Build Release x64
+      - name: Test production application traffic collector
+        timeout-minutes: 5
+        # Compile tests against the actual production sources, not a copied counter.
+        # Run before publishing any executable artifact.
+        shell: pwsh
+        run: ./tests/Test-AppTrafficCollector.ps1 -Live
+
+      - name: Build application Release x64
         run: msbuild TrafficMonitor.sln -p:configuration=Release -p:platform=x64 -p:platformToolset=v143 -m -v:m -consoleloggerparameters:Summary
 
       - name: List output
@@ -40,13 +47,20 @@ jobs:
         run: |
           Get-ChildItem Bin\x64\Release -EA SilentlyContinue | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize
 
+      - name: Stage application and translations
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path 'dev-stage' -Force | Out-Null
+          Get-ChildItem 'Bin/x64/Release' -File | Where-Object { $_.Extension -in '.exe','.dll' } | Copy-Item -Destination 'dev-stage'
+          Copy-Item 'TrafficMonitor/language' -Destination 'dev-stage/language' -Recurse
+          if (!(Test-Path -LiteralPath 'dev-stage/TrafficMonitor.exe')) { throw 'TrafficMonitor.exe missing' }
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: TrafficMonitor-x64-${{ github.sha }}
-          path: |
-            Bin/x64/Release/*.exe
-            Bin/x64/Release/*.dll
+          path: dev-stage/
           if-no-files-found: error
 
       - name: Upload pdb

@@ -13,8 +13,8 @@
 
 IMPLEMENT_DYNAMIC(CAppTrafficDlg, CBaseDialog)
 
-CAppTrafficDlg::CAppTrafficDlg(CAppTrafficStore& store, CWnd* pParent /*=NULL*/)
-    : CBaseDialog(IDD_APP_TRAFFIC_DIALOG, pParent), m_store(store)
+CAppTrafficDlg::CAppTrafficDlg(CAppTrafficStore& store, CEtwAppTraffic& collector, CWnd* pParent /*=NULL*/)
+    : CBaseDialog(IDD_APP_TRAFFIC_DIALOG, pParent), m_store(store), m_collector(collector)
 {
 }
 
@@ -50,7 +50,15 @@ void CAppTrafficDlg::LayoutControls()
     GetClientRect(&client);
     CRect list = GetControlRect(IDC_APP_TRAFFIC_LIST);
     const int margin = list.left;
-    const int summary_height = DPI(36);
+    CWnd* summary = GetDlgItem(IDC_APP_TRAFFIC_TOTAL);
+    CString text;
+    summary->GetWindowText(text);
+    CClientDC dc(summary);
+    CFont* old_font = dc.SelectObject(summary->GetFont());
+    CRect measured(0, 0, max(1, client.Width() - 2 * margin), 0);
+    dc.DrawText(text, measured, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+    if (old_font != nullptr) dc.SelectObject(old_font);
+    const int summary_height = max(DPI(36), measured.Height() + DPI(4));
     const int summary_top = max(list.top + DPI(64), client.bottom - margin - summary_height);
     m_list.SetWindowPos(nullptr, margin, list.top, max(0, client.Width() - 2 * margin),
         max(0, summary_top - DPI(6) - list.top), SWP_NOZORDER | SWP_NOACTIVATE);
@@ -172,7 +180,47 @@ void CAppTrafficDlg::UpdateSummary(const std::vector<AppTrafficItem>& items)
             (LPCTSTR)down_label, (LPCTSTR)down_text,
             (LPCTSTR)total_label, (LPCTSTR)total_text);
     }
+    const auto diagnostics = m_collector.GetDiagnostics();
+    text += _T("\r\n");
+    text += CCommon::LoadText(diagnostics.running ? L"IDS_APP_TRAFFIC_COLLECTING" : L"IDS_APP_TRAFFIC_STOPPED");
+    if (!diagnostics.running && !m_collector.GetLastError().empty())
+    {
+        text += _T(": ");
+        text += m_collector.GetLastError().c_str();
+    }
+    CString health;
+    health.Format(_T(" | %s %I64u / %I64u | %s %s"),
+        CCommon::LoadText(L"IDS_APP_TRAFFIC_LOST").GetString(), diagnostics.lost_events, diagnostics.lost_buffers,
+        CCommon::LoadText(L"IDS_APP_TRAFFIC_UNATTRIBUTED").GetString(),
+        FormatBytes(diagnostics.unattributed_bytes).GetString());
+    text += health;
+    if (diagnostics.invalid_events != 0 || diagnostics.restarts != 0 || diagnostics.lost_events != 0 || diagnostics.lost_buffers != 0)
+    {
+        CString warning;
+        warning.Format(_T("\r\n%s (%I64u / %I64u)"),
+            CCommon::LoadText(L"IDS_APP_TRAFFIC_INCOMPLETE").GetString(), diagnostics.invalid_events, diagnostics.restarts);
+        text += warning;
+    }
+    const auto error = m_store.GetLastError();
+    if (!error.empty())
+    {
+        text += _T("\r\n");
+        text += CCommon::LoadText(L"IDS_APP_TRAFFIC_SAVE_ERROR");
+        text += _T(": ");
+        text += error.c_str();
+    }
+    if (m_store.HasLegacyData(m_range_days))
+    {
+        text += _T("\r\n");
+        text += CCommon::LoadText(L"IDS_APP_TRAFFIC_LEGACY");
+    }
+    if (m_store.RejectedRecordCount() != 0)
+    {
+        text += _T("\r\n");
+        text += CCommon::LoadText(L"IDS_APP_TRAFFIC_DAMAGED");
+    }
     SetDlgItemText(IDC_APP_TRAFFIC_TOTAL, text);
+    LayoutControls();
 }
 
 void CAppTrafficDlg::OnBnClicked24h()
