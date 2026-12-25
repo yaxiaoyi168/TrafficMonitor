@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug (lite)|ARM64EC">
@@ -885,8 +885,12 @@
     <ClCompile Include="BaseDialog.cpp" />
     <ClCompile Include="AppTrafficDlg.cpp" />
     <ClCompile Include="AppTrafficListCtrl.cpp" />
-    <ClCompile Include="AppTrafficStore.cpp" />
-    <ClCompile Include="EtwAppTraffic.cpp" />
+    <ClCompile Include="AppTrafficStore.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="EtwAppTraffic.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="CalendarHelper.cpp" />
     <ClCompile Include="CAutoAdaptSettingsDlg.cpp" />
     <ClCompile Include="ClassicalTaskbarDlg.cpp" />
